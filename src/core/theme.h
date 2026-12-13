@@ -13,6 +13,10 @@ class Theme : public QObject
     QML_SINGLETON
 
     Q_PROPERTY(bool dark READ dark NOTIFY changed)
+    Q_PROPERTY(int iconEpoch READ iconEpoch NOTIFY changed)
+    Q_PROPERTY(QString mode READ mode NOTIFY changed)       // Hub setting: system | light | dark
+    Q_PROPERTY(QString accentSetting READ accentSetting NOTIFY changed)
+    Q_PROPERTY(QString density READ density NOTIFY changed)
     Q_PROPERTY(bool compact READ compact NOTIFY changed)
     Q_PROPERTY(QColor accent READ accent NOTIFY changed)
     Q_PROPERTY(QColor accentFg READ accentFg NOTIFY changed)
@@ -39,6 +43,10 @@ public:
     explicit Theme(QObject *parent = nullptr);
 
     bool dark() const { return m_dark; }
+    int iconEpoch() const { return m_iconEpoch; }
+    QString mode() const;
+    QString accentSetting() const;
+    QString density() const;
     bool compact() const { return m_compact; }
     QColor accent() const { return m_accent; }
     QColor accentFg() const { return QColor(0xff, 0xff, 0xff); }
@@ -69,6 +77,7 @@ protected:
 
 private:
     void update();
+    int m_iconEpoch = 0;
     bool m_dark = false;
     bool m_compact = false;
     QColor m_accent{0x3daee9};

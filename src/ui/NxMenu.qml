@@ -4,6 +4,8 @@ import Nexus.Core
 
 T.Menu {
     id: menu
+    // A real popup window: works from the panel and closes on outside clicks.
+    popupType: T.Popup.Window
     padding: 4
     implicitWidth: 240
     delegate: NxMenuItem {}

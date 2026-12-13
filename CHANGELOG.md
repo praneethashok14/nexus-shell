@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0
+
+The full desktop, built around NEXUS.
+
+- Taskbar: pinned apps and open windows, grouped by app; click to switch/minimise, middle
+  click for a new window, right-click for windows, the app's own actions, pin/unpin and
+  reorder; drop files on an app to open them with it. Uses KWin's window-management protocol.
+- App tray (StatusNotifierItem host with menus).
+- Control centre: Ask NEXUS, Wi-Fi, Bluetooth, Do Not Disturb, airplane mode, power mode,
+  volume/output/microphone, brightness, battery, session buttons.
+- Notifications: NEXUS is the org.freedesktop.Notifications server (actions, images,
+  markup, persistence, KDE's Inhibit API); popups, notification centre grouped by app,
+  history kept in `~/.local/share/nexus/notifications.json`, Do Not Disturb, per-app rules.
+- Workspaces: switcher in the panel, KWin's Overview and Grid View.
+- Calendar from the clock.
+- Desktop: files from `~/Desktop` (open, open with, trash, drag out, Send with NEXUS Drop),
+  drops copy into `~/Desktop`, a NEXUS-first desktop menu.
+- NEXUS Settings (`nexus-settings`): NEXUS, Panel, Desktop & wallpaper, Notifications,
+  Workspaces, System (KDE modules), About.
+- NEXUS lock screen look for KDE's screen locker, used only in NEXUS sessions.
+- The new NEXUS logo everywhere (panel, settings, lock screen).
+- D-Bus `org.nexus.Shell`: ToggleNotificationCenter, ToggleControlCenter, ToggleCalendar,
+  ShowOverview, SetDoNotDisturb, DoNotDisturb.
+
 ## 0.1.1
 
 - Fix: the NEXUS session from the login screen ended right away. `nexus-session.target`

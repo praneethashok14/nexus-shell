@@ -17,14 +17,16 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed base-devel git namcap cmake extra-cmake-modules \
             kwin xorg-xwayland qt6-base qt6-declarative qt6-wayland qt6-svg qt6-tools \
-            layer-shell-qt kconfig kded dbus python
+            layer-shell-qt kconfig kcoreaddons kservice kio solid kded dbus python glib2 \
+            pulseaudio-qt networkmanager-qt bluez-qt kscreenlocker libplasma \
+            plasma-wayland-protocols wayland
       - uses: actions/checkout@v4
       - name: Build
         run: |
           cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build
       - name: QML lint
-        run: /usr/lib/qt6/bin/qmllint -I build/bin src/ui/*.qml src/shell/*.qml || true
+        run: /usr/lib/qt6/bin/qmllint -I build/bin src/ui/*.qml src/shell/*.qml src/settings/*.qml || true
       - name: Boot a headless NEXUS session (KWin virtual backend, 2 screens)
         run: |
           # file capabilities can't be used inside the CI container

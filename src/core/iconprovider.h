@@ -8,4 +8,7 @@ public:
     IconProvider();
     QPixmap requestPixmap(const QString &id, QSize *size, const QSize &requestedSize) override;
     static void setupIconTheme();
+    // Breeze / Breeze Dark follow NEXUS's light or dark mode (the Hub setting), so
+    // monochrome icons stay visible. Other icon themes are left alone.
+    static void matchDarkMode(bool dark);
 };

@@ -11,6 +11,10 @@ class Session : public QObject
     QML_SINGLETON
 public:
     explicit Session(QObject *parent = nullptr);
+    Q_PROPERTY(QString version READ version CONSTANT)
+public:
+    QString version() const;
+    Q_INVOKABLE QString environment(const QString &name) const;
     Q_INVOKABLE void lock();
     Q_INVOKABLE void logout();
     Q_INVOKABLE void shutdown();

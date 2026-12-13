@@ -1,5 +1,8 @@
 #include "theme.h"
 #include "hubsettings.h"
+#include "iconprovider.h"
+
+#include <QIcon>
 
 #include <QEvent>
 #include <QFontDatabase>
@@ -52,7 +55,14 @@ void Theme::update()
         }
     }
 
-    if (dark != m_dark || compact != m_compact || accent != m_accent) {
+    const QString iconsBefore = QIcon::themeName();
+    IconProvider::matchDarkMode(dark);
+    const bool iconsChanged = QIcon::themeName() != iconsBefore;
+    if (iconsChanged) {
+        ++m_iconEpoch;
+    }
+
+    if (dark != m_dark || compact != m_compact || accent != m_accent || iconsChanged) {
         m_dark = dark;
         m_compact = compact;
         m_accent = accent;
@@ -75,4 +85,19 @@ QString Theme::monoFamily() const
         }
     }
     return QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
+}
+
+QString Theme::mode() const
+{
+    return HubSettings::instance()->theme();
+}
+
+QString Theme::accentSetting() const
+{
+    return HubSettings::instance()->accent();
+}
+
+QString Theme::density() const
+{
+    return HubSettings::instance()->density();
 }

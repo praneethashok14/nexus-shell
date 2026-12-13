@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(nexus-shell VERSION 0.1.1 LANGUAGES CXX)
+project(nexus-shell VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,8 +15,11 @@ include(KDECMakeSettings)
 include(ECMQmlModule)
 include(FeatureSummary)
 
-find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Gui DBus Qml Quick Sql)
-find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS Config)
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Gui Widgets DBus Qml Quick QuickControls2 Sql Concurrent WaylandClient)
+find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS Config CoreAddons Service KIO Solid BluezQt NetworkManagerQt)
+find_package(KF6PulseAudioQt 1.4 REQUIRED)
+find_package(PlasmaWaylandProtocols 1.10 REQUIRED)
+find_package(Wayland REQUIRED COMPONENTS Client)
 find_package(LayerShellQt REQUIRED)
 
 option(NEXUS_SYSTEMD "Install systemd user units" ON)
@@ -30,9 +33,11 @@ configure_file(src/config-nexus.h.in ${CMAKE_CURRENT_BINARY_DIR}/config-nexus.h)
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
 add_subdirectory(src/core)
+add_subdirectory(src/services)
 add_subdirectory(src/ui)
 add_subdirectory(src/shell)
 add_subdirectory(src/session)
+add_subdirectory(src/settings)
 add_subdirectory(data)
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)

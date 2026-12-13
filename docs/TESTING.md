@@ -31,11 +31,11 @@ desktop's right-click menu to end it.
 
 ## 3. Real session
 
-Log out of Plasma; in SDDM pick **NEXUS** in the session menu (bottom left). Expect in 0.1.0:
-a panel with the NEXUS button (Nexus Search; right-click = Dashboard) and clock, the desktop
-with its right-click menu (Search, Dashboard, Terminal, Home, Display Settings, Lock, Log Out),
-the Notch from NEXUS Hub, Meta opens Nexus Search. Everything else from Plasma (task bar, tray,
-notifications popups) is not there yet.
+Log out of Plasma; in SDDM pick **NEXUS** in the session menu (bottom left). Expect in 0.2.0:
+the panel (NEXUS button and Search field, workspaces, taskbar, Ask AI / Clipboard / Drop, app
+tray, control centre, notifications bell, clock with calendar), the desktop with your
+`~/Desktop` files, notification popups, NEXUS Settings in the app menu, and the NEXUS lock
+screen. Meta opens Nexus Search.
 
 If it doesn't start, pick **NEXUS (fallback, no systemd)** to see whether the problem is in the
 systemd units.
@@ -47,7 +47,7 @@ journalctl --user -b -u nexus-kwin -u nexus-shell -u nexus-hub   # systemd mode
 journalctl --user -b -t startnexus
 ```
 
-## 5. Checklist for this stage
+## 5. Checklist
 
 - [ ] Session starts from SDDM and shows panel + desktop on every monitor
 - [ ] Meta opens Nexus Search; the panel button too; right-click opens the Dashboard
@@ -57,3 +57,10 @@ journalctl --user -b -t startnexus
 - [ ] Lock (desktop menu) shows the KDE lock screen and unlocks with your password
 - [ ] Log Out returns to SDDM; logging into Plasma afterwards looks exactly as before
 - [ ] Two monitors / different scales: one panel per monitor, sharp text
+- [ ] Taskbar: pinned apps start, open apps appear, clicking switches/minimises, right-click Pin/Unpin
+- [ ] Tray icons (e.g. Steam, Discord, KDE Connect) show and their menus work
+- [ ] Control centre: Wi-Fi list connects (asks for the password once), Bluetooth toggles, volume and brightness sliders work, battery shows on a laptop
+- [ ] `notify-send hello world` pops up; the bell shows it afterwards; Do Not Disturb hides popups
+- [ ] Workspaces: dots switch desktops; the grid button opens KWin's Overview
+- [ ] NEXUS Settings: change panel position and wallpaper, the desktop updates right away
+- [ ] Lock: the NEXUS lock screen appears and unlocks with your password (and fingerprint if set up)

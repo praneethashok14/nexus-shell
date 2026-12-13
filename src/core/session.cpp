@@ -1,4 +1,5 @@
 #include "session.h"
+#include "config-nexus.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -43,4 +44,14 @@ void Session::suspend()
                                               QStringLiteral("org.freedesktop.login1.Manager"), QStringLiteral("Suspend"));
     msg << true;
     QDBusConnection::systemBus().asyncCall(msg);
+}
+
+QString Session::version() const
+{
+    return QStringLiteral(NEXUS_VERSION);
+}
+
+QString Session::environment(const QString &name) const
+{
+    return qEnvironmentVariable(name.toLocal8Bit().constData());
 }

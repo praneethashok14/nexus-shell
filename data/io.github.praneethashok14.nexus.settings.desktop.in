@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NEXUS Settings
+GenericName=Settings
+Comment=Panel, desktop, notifications, workspaces and system settings of the NEXUS desktop
+Exec=@KDE_INSTALL_FULL_BINDIR@/nexus-settings
+Icon=nexus
+Categories=Qt;KDE;Settings;DesktopSettings;
+Keywords=settings;preferences;panel;wallpaper;notifications;workspaces;nexus;
+OnlyShowIn=NEXUS;
+StartupNotify=true

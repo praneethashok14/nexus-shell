@@ -103,10 +103,12 @@ void setup(const Options &opts)
     if (hasPlatformTheme(QStringLiteral("KDEPlasmaPlatformTheme6.so"))) {
         setIfUnset("QT_QPA_PLATFORMTHEME", "kde");
     }
-    // Application menu used by KService/kbuildsycoca (and NEXUS Hub's app list).
-    if (QFileInfo::exists(QStringLiteral("/etc/xdg/menus/plasma-applications.menu"))) {
-        setIfUnset("XDG_MENU_PREFIX", "plasma-");
-    }
+    // Application menu used by KService/kbuildsycoca (taskbar, KWin's permission
+    // checks, NEXUS Hub's app list): NEXUS ships its own, see data/menus.
+    qputenv("XDG_MENU_PREFIX", "nexus-");
+    // KDE's screen locker takes its look from this "shell package" (NEXUS ships
+    // one with only a lock screen). Plasma sessions don't see this variable.
+    qputenv("PLASMA_DEFAULT_SHELL", "io.github.praneethashok14.nexus.desktop");
     setIfUnset("_JAVA_AWT_WM_NONREPARENTING", "1");
     setIfUnset("MOZ_ENABLE_WAYLAND", "1");
     setIfUnset("ELECTRON_OZONE_PLATFORM_HINT", "auto");
@@ -125,7 +127,7 @@ QStringList sessionVariables()
             QStringLiteral("NEXUS_SESSION_MODE"), QStringLiteral("XKB_DEFAULT_MODEL"),   QStringLiteral("XKB_DEFAULT_LAYOUT"),
             QStringLiteral("XKB_DEFAULT_VARIANT"), QStringLiteral("XKB_DEFAULT_OPTIONS"), QStringLiteral("_JAVA_AWT_WM_NONREPARENTING"),
             QStringLiteral("MOZ_ENABLE_WAYLAND"),  QStringLiteral("ELECTRON_OZONE_PLATFORM_HINT"), QStringLiteral("WAYLAND_DISPLAY"),
-            QStringLiteral("DISPLAY"),             QStringLiteral("XAUTHORITY")};
+            QStringLiteral("DISPLAY"),             QStringLiteral("XAUTHORITY"),          QStringLiteral("PLASMA_DEFAULT_SHELL")};
 }
 
 QStringList loginEnvironmentNames()

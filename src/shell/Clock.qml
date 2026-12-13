@@ -2,15 +2,17 @@ import QtQuick
 import Nexus.Core
 import Nexus.UI
 
-// Time and date, in the user's locale format. (Calendar popup: stage 2.)
+// Time and date in the user's locale format. Click for the calendar.
 Item {
     id: clock
     property bool vertical: false
+    property string edge: "bottom"
     property date now: new Date()
     implicitWidth: col.implicitWidth + 2 * Theme.pad
     implicitHeight: col.implicitHeight + 8
-    Accessible.role: Accessible.StaticText
+    Accessible.role: Accessible.Button
     Accessible.name: time.text + ", " + day.text
+    function toggleCalendar() { calendar.visible ? calendar.close() : calendar.openAt(clock, edge) }
 
     Timer {
         interval: 1000
@@ -19,6 +21,13 @@ Item {
         triggeredOnStart: true
         onTriggered: clock.now = new Date()
     }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.radius
+        color: calendar.visible ? Qt.alpha(Theme.accent, 0.18) : mouse.containsMouse ? Theme.hover : "transparent"
+    }
+    MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; onClicked: clock.toggleCalendar() }
 
     Column {
         id: col
@@ -45,4 +54,6 @@ Item {
                                  : clock.now.toLocaleDateString(Qt.locale(), "ddd d MMM")
         }
     }
+
+    CalendarPopup { id: calendar; now: clock.now }
 }

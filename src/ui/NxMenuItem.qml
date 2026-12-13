@@ -6,12 +6,15 @@ T.MenuItem {
     id: item
     property string iconName
     implicitHeight: Theme.row
+    height: visible ? implicitHeight : 0
     implicitWidth: 240
+    indicator: null
     leftPadding: Theme.pad
     rightPadding: Theme.pad
     contentItem: Row {
         spacing: 8
-        NxIcon { name: item.iconName; size: 16; visible: item.iconName.length > 0; anchors.verticalCenter: parent.verticalCenter }
+        NxIcon { name: item.checkable ? (item.checked ? "checkbox-checked-symbolic" : "") : item.iconName; size: 16
+                 visible: item.checkable || item.iconName.length > 0; anchors.verticalCenter: parent.verticalCenter }
         NxText {
             text: item.text
             color: item.enabled ? Theme.text : Theme.muted

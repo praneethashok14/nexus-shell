@@ -110,14 +110,23 @@ nexus-shell/
                 Theme (design tokens), Hub (drives NEXUS Hub), Launcher (starts apps in
                 their own systemd scope), Session (lock/logout), icon provider.
   src/ui/       NEXUS UI     (QML module Nexus.UI): NxText, NxIcon, NxButton, NxSurface,
-                NxMenu, NxMenuItem, NxMenuSeparator. All look comes from Theme tokens.
+                NxMenu(+Item/Separator), NxToolTip, NxPopup, NxSwitch, NxSlider, NxTile,
+                NxTextField, NxComboBox. All look comes from Theme tokens.
+  src/services/ NEXUS Services (C++ + QML module Nexus.Services): windows + TasksModel
+                (plasma-window-management), Apps (KService), TrayModel (SNI host + DBusMenu),
+                Notifications (org.freedesktop.Notifications server), Audio (PulseAudioQt),
+                Network (NetworkManagerQt), Bluetooth (BluezQt), Power (Solid/UPower,
+                PowerDevil brightness, power-profiles-daemon), Workspaces (KWin D-Bus),
+                Files (KIO).
   src/shell/    NEXUS Shell  (nexus-shell): one process, one panel + one desktop per screen,
-                D-Bus org.nexus.Shell (/Shell): ToggleLauncher, ShowDashboard, Quit.
+                notification popups, D-Bus org.nexus.Shell (/Shell): ToggleLauncher,
+                ShowDashboard, ToggleNotificationCenter, ToggleControlCenter, ToggleCalendar,
+                ShowOverview, SetDoNotDisturb, DoNotDisturb, Quit.
   src/session/  startnexus:  environment, systemd/direct start, supervisor,
                 D-Bus org.nexus.Session (/Session): Logout, Shutdown, Reboot.
-  src/settings/ NEXUS Settings app            (stage 7, not created yet)
-  src/services/ NEXUS Services (network, audio, bluetooth, power, notifications, tray
-                models for QML)               (stages 4-6, not created yet)
+  src/settings/ NEXUS Settings (nexus-settings): NEXUS, Panel, Desktop, Notifications,
+                Workspaces, System (KDE modules), About. One window; `--page` switches it.
+  data/lockscreen/ the NEXUS lock screen (a Plasma/Shell package with only a lock screen)
   data/         session files, systemd units, KWin permission .desktop, NEXUS-only defaults
   tests/        smoke-session.sh (headless boot on 2 screens + logout), check-tokens.py
   aur/          PKGBUILD + .SRCINFO
@@ -140,7 +149,8 @@ launcher features.
 | `XDG_CONFIG_DIRS` | `/usr/share/nexus/xdg:` + previous | NEXUS-only *defaults* (e.g. `kwinrc` Meta key → NEXUS launcher) that never override the user's own settings and never apply in Plasma |
 | `QT_WAYLAND_RECONNECT` | `1` | survive KWin restarts |
 | `QT_QPA_PLATFORMTHEME` | `kde` if plasma-integration is installed | KDE/Qt apps keep Breeze, colour scheme, file dialogs |
-| `XDG_MENU_PREFIX` | `plasma-` if that menu exists | app menus for KService/kbuildsycoca |
+| `XDG_MENU_PREFIX` | `nexus-` (NEXUS ships `nexus-applications.menu`) | app menus for KService/kbuildsycoca, without needing plasma-workspace |
+| `PLASMA_DEFAULT_SHELL` | `io.github.praneethashok14.nexus.desktop` | KDE's screen locker shows the NEXUS lock screen |
 | `XKB_DEFAULT_*` | from systemd-localed | correct keyboard on first start |
 | anything in `~/.config/nexus/environment` | `KEY=VALUE` lines | per-user tweaks |
 
@@ -148,7 +158,8 @@ Configuration files:
 
 | File | Owner | Notes |
 |---|---|---|
-| `~/.config/nexus/shellrc` | NEXUS Shell | panel edge/size, wallpaper, clock; watched live (`KConfigWatcher`) |
+| `~/.config/nexus/shellrc` | NEXUS Shell + NEXUS Settings | panel (edge, size, items, pinned apps), desktop (wallpaper, colour, icons), clock, notifications (DND, per-app rules); watched live (`KConfigWatcher`) |
+| `~/.local/share/nexus/notifications.json` | NEXUS Shell | notification history (last 200, transient ones excluded) |
 | `~/.local/share/nexus/nexus.db` | NEXUS Hub | theme/accent/density read from here (read-only) |
 | `~/.config/kwinrc`, `kglobalshortcutsrc`, `kxkbrc`, `kcminputrc`, `kscreen/` | KWin/KDE | **shared with Plasma** on purpose: KWin owns window behaviour, keyboard, displays. NEXUS Settings will edit them only when the user changes such a setting, and says so in the UI. |
 
@@ -167,14 +178,14 @@ by the package).
   KWin 6.6 `wayland_server.cpp`). `io.github.praneethashok14.nexus.shell.desktop` does that.
 - **Meta key**: `[ModifierOnlyShortcuts] Meta=org.nexus.Shell,/Shell,org.nexus.Shell,ToggleLauncher`
   as a NEXUS-session default. Meta+Space keeps working through the Hub's own shortcut.
-- **Workspaces** (stage 6): virtual desktops through KWin's D-Bus `org.kde.KWin.VirtualDesktopManager`;
-  task list per desktop from plasma-window-management; the **overview** is a KWin QML effect
-  shipped by NEXUS (styled with NEXUS tokens), because only the compositor can draw live window
-  thumbnails efficiently. It is loaded at session start over D-Bus, so the user's kwinrc isn't changed.
+- **Workspaces**: virtual desktops through KWin's D-Bus `org.kde.KWin.VirtualDesktopManager`
+  (switch, add, remove, rename). The **overview** is KWin's own Overview / Grid View effect,
+  invoked through kglobalaccel (`/component/kwin invokeShortcut`), because only the compositor
+  can draw live window thumbnails efficiently. A NEXUS-styled overview effect is a later option.
 - **Window decorations**: Breeze if installed. A NEXUS decoration theme (Aurorae or KDecoration
   plugin) is a later, optional step.
 
-## 7. Lock screen (stage 6/7)
+## 7. Lock screen
 
 The lock screen stays the **real** KDE screen locker (`kscreenlocker`, built into KWin):
 authentication through PAM, the session is locked by KWin, and a crashing greeter can't
@@ -186,33 +197,37 @@ unlock anything. What NEXUS changes is only the greeter's QML:
 - NEXUS ships a minimal shell package `io.github.praneethashok14.nexus.desktop` that contains
   only `contents/lockscreen/LockScreen.qml` (NEXUS look, `X-Plasma-APIVersion` 2), and the
   NEXUS session sets `PLASMA_DEFAULT_SHELL` to it. Plasma sessions are unaffected.
+- A `ShellPackage=` line in the user's own `~/.config/plasmashellrc` wins over the variable;
+  then the Plasma look is shown (still secure).
 - If that QML fails to load, the greeter falls back to Breeze's lock screen or its built-in
   fallback theme; it never fails open.
 - Locking: `loginctl lock-session`, `org.freedesktop.ScreenSaver.Lock` (desktop menu → Lock),
   PowerDevil's idle/lid/suspend actions.
 
-## 8. Plans for the remaining components
+## 8. Components (0.2.0)
 
-| Component | Plan | Built on |
+| Component | How | Built on |
 |---|---|---|
-| Panel: running apps | task buttons with grouping, previews later | `org_kde_plasma_window_management` (QtWaylandClient extension) |
-| Panel: system tray | own StatusNotifierItem host + DBusMenu menus | `org.kde.StatusNotifierWatcher` (kded6), xembedsniproxy for X11 apps |
-| Panel: clock/calendar | popup calendar | Qt |
-| Network / Bluetooth / audio / battery | indicators + quick popups; "more" opens the KDE module | NetworkManager, BlueZ, PipeWire (via `libpulse`-compatible API or WirePlumber), UPower/PowerDevil D-Bus |
-| Notifications | `org.freedesktop.Notifications` server in nexus-shell: popups, history, grouping by app, per-app rules, DND, actions, inline reply | freedesktop spec; KDE's `Inhibited` property for the Hub Notch's DND |
-| Desktop | icons (optional), wallpaper picker, drops → Dolphin/NEXUS Drop | KIO for file ops |
-| Workspaces | switcher in panel, overview effect, keyboard navigation | KWin |
-| OSDs (volume, brightness, keyboard layout) | overlay layer surfaces | `org.kde.osdService` compatible |
-| NEXUS Settings | one Qt/QML app: NEXUS pages are native; hardware pages embed existing KDE modules (displays, keyboard, input, network, bluetooth, audio, power, accessibility) instead of duplicating them | KCMUtils |
-| Logout / shutdown screen | NEXUS dialog | org.nexus.Session + logind |
+| Taskbar | pinned + running apps grouped by app, window lists, app actions, pin/reorder, drop files on an app | `org_kde_plasma_window_management` (QtWaylandClient extension), KService |
+| System tray | own StatusNotifierItem host + DBusMenu menus | `org.kde.StatusNotifierWatcher` (kded6) |
+| Clock | locale formats, calendar popup | Qt `MonthGrid` |
+| Control centre | Ask NEXUS, Wi-Fi list, Bluetooth devices, DND, airplane mode, power mode, volume/output/mic, brightness, battery, session buttons; "settings" links open the KDE module | NetworkManagerQt (passwords via plasma-nm's agent), BluezQt, PulseAudioQt (works with PipeWire), Solid + UPower, PowerDevil `org.kde.ScreenBrightness`, power-profiles-daemon |
+| Notifications | `org.freedesktop.Notifications` server inside nexus-shell: popups (top layer, sized to content), centre grouped by app, history, per-app rules (show / only in centre / off), DND, actions, images, KDE `Inhibit`/`Inhibited` (the Hub Notch can read it) | freedesktop spec 1.2 |
+| Desktop | wallpaper/colour, `~/Desktop` files on the first screen, drops copy into `~/Desktop`, drag out | Qt.labs.folderlistmodel, KIO |
+| Workspaces | panel switcher + KWin Overview/Grid View | KWin |
+| NEXUS Settings | NEXUS pages native; hardware pages open KDE's modules (`kcmshell6`) | KConfig, KPluginMetaData |
+| Lock screen | NEXUS-styled greeter QML for KDE's screen locker | kscreenlocker |
+| Not yet | OSDs for volume/brightness keys, logout confirmation dialog, NEXUS window decoration, Hub D-Bus API | |
 
 ## 9. Dependencies (Arch / CachyOS package names)
 
-Runtime: `kwin` (includes kscreenlocker integration, kglobalaccel), `xorg-xwayland`,
-`qt6-base`, `qt6-declarative`, `qt6-wayland`, `qt6-svg`, `layer-shell-qt`, `kconfig`, `kded`,
-`dbus`, `systemd`, `xdg-desktop-portal-kde`, `polkit-kde-agent`, `powerdevil`, `nexus-hub`.
-Optional: `plasma-integration`, `breeze`, `breeze-icons`, `kscreen`, `systemsettings`, `konsole`, `dolphin`.
-Build: `cmake`, `extra-cmake-modules`.
+Runtime: `kwin`, `xorg-xwayland`, `qt6-base`, `qt6-declarative`, `qt6-wayland`, `qt6-svg`,
+`layer-shell-qt`, `kconfig`, `kcoreaddons`, `kservice`, `kio`, `solid`, `kded`, `pulseaudio-qt`,
+`networkmanager-qt`, `bluez-qt`, `kscreenlocker`, `libplasma` (only for the lock screen package
+format), `dbus`, `systemd`, `xdg-desktop-portal-kde`, `polkit-kde-agent`, `powerdevil`, `nexus-hub`.
+Optional: `plasma-integration`, `breeze`, `breeze-icons`, `plasma-nm`, `bluedevil`, `plasma-pa`,
+`power-profiles-daemon`, `kscreen`, `systemsettings`, `konsole`, `dolphin`.
+Build: `cmake`, `extra-cmake-modules`, `plasma-wayland-protocols`, `wayland`.
 
 `plasma-workspace` (plasmashell) is **not** a dependency. All of the above are already present
 on a CachyOS KDE install, so trying NEXUS Shell installs almost nothing new.
@@ -229,6 +244,18 @@ blocked from the build machine), headless:
 - `tests/smoke-session.sh`: KWin virtual backend with 2 screens → a desktop and a panel on each,
   `org.nexus.Shell` answers, `org.nexus.Session.Logout` ends the session.
 - Shell crash → restarted by the supervisor within 0.5 s.
+
+0.2.0, same container (plasma-workspace installed only for the lock-screen package format):
+
+- Taskbar with pinned + running apps (Konsole with 2 windows, foot), right-click menus as real popups.
+- Notifications through `gdbus` (`Notify` with actions and markup): popup, centre grouped by
+  app, Do Not Disturb sets `Inhibited`, the D-Bus test is part of `tests/smoke-session.sh`.
+- Calendar, control centre (no NetworkManager/BlueZ/PulseAudio in the container, so those
+  tiles show their "not available" state), workspace switcher reacting to a new KWin desktop.
+- Desktop files from `~/Desktop`; NEXUS Settings, every page; a second `nexus-settings --page`
+  switches the open window.
+- `kscreenlocker_greet --testing` with `PLASMA_DEFAULT_SHELL` shows the NEXUS lock screen and a
+  wrong password is rejected by PAM.
 
 Not verified yet (needs real hardware / systemd user session, see TESTING.md): systemd mode
 from SDDM, KWin restart recovery, real GPU/DRM, fractional scaling, hot-plugging monitors,

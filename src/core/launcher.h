@@ -19,6 +19,8 @@ public:
     Q_INVOKABLE static bool openTerminal();
     Q_INVOKABLE static bool openHome();
     Q_INVOKABLE static bool openSystemSettings(const QString &module = {});
+    Q_INVOKABLE static bool openNexusSettings(const QString &page = {});
+    Q_INVOKABLE static bool hasSettingsModule(const QString &module);
     Q_INVOKABLE static bool hasProgram(const QString &program);
     Q_INVOKABLE static QString terminal();
 };

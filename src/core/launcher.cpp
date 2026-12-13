@@ -1,4 +1,7 @@
 #include "launcher.h"
+#include "config-nexus.h"
+
+#include <KPluginMetaData>
 
 #include <KConfigGroup>
 #include <KSharedConfig>
@@ -92,12 +95,28 @@ bool Launcher::openHome()
 
 bool Launcher::openSystemSettings(const QString &module)
 {
-    // Until NEXUS Settings exists (stage 7) the KDE modules are reused directly.
+    // Hardware and system pages reuse KDE's modules (they are not Plasma-only).
     if (!module.isEmpty() && hasProgram(QStringLiteral("kcmshell6"))) {
         return run(QStringLiteral("kcmshell6"), {module});
     }
     if (hasProgram(QStringLiteral("systemsettings"))) {
         return run(QStringLiteral("systemsettings"), module.isEmpty() ? QStringList{} : QStringList{module});
+    }
+    return false;
+}
+
+bool Launcher::openNexusSettings(const QString &page)
+{
+    return run(QStringLiteral(NEXUS_BINDIR "/nexus-settings"), page.isEmpty() ? QStringList{} : QStringList{QStringLiteral("--page"), page},
+               QStringLiteral("io.github.praneethashok14.nexus.settings"));
+}
+
+bool Launcher::hasSettingsModule(const QString &module)
+{
+    for (const char *dir : {"plasma/kcms/systemsettings", "plasma/kcms/systemsettings_qwidgets", "plasma/kcms/kinfocenter", "plasma/kcms"}) {
+        if (KPluginMetaData::findPluginById(QLatin1String(dir), module).isValid()) {
+            return true;
+        }
     }
     return false;
 }

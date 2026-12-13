@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": {
+        "Authors": [ { "Name": "Praneeth Ashok Kumar" } ],
+        "Description": "Lock screen of the NEXUS desktop (used by KDE's screen locker in NEXUS sessions only)",
+        "Id": "io.github.praneethashok14.nexus.desktop",
+        "License": "MIT",
+        "Name": "NEXUS",
+        "Version": "0.2.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

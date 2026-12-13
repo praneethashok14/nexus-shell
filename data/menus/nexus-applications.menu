@@ -1,0 +1,59 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+ "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- NEXUS application menu (XDG_MENU_PREFIX=nexus- in a NEXUS session).
+     KService/kbuildsycoca read it to find installed apps, so NEXUS works without plasma-workspace. -->
+<Menu>
+  <Name>Applications</Name>
+  <DefaultAppDirs/>
+  <DefaultDirectoryDirs/>
+  <DefaultMergeDirs/>
+  <Menu>
+    <Name>Multimedia</Name>
+    <Include><And><Category>AudioVideo</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Development</Name>
+    <Include><And><Category>Development</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Education</Name>
+    <Include><And><Category>Education</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Games</Name>
+    <Include><And><Category>Game</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Graphics</Name>
+    <Include><And><Category>Graphics</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Internet</Name>
+    <Include><And><Category>Network</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Office</Name>
+    <Include><And><Category>Office</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Science</Name>
+    <Include><And><Category>Science</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Settings</Name>
+    <Include><Category>Settings</Category></Include>
+  </Menu>
+  <Menu>
+    <Name>System</Name>
+    <Include><And><Category>System</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Utilities</Name>
+    <Include><And><Category>Utility</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Other</Name>
+    <OnlyUnallocated/>
+    <Include><All/></Include>
+  </Menu>
+</Menu>

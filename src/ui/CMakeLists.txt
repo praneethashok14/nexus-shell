@@ -13,6 +13,13 @@ qt6_add_qml_module(nexusui
         NxMenu.qml
         NxMenuItem.qml
         NxMenuSeparator.qml
+        NxToolTip.qml
+        NxPopup.qml
+        NxSwitch.qml
+        NxSlider.qml
+        NxTile.qml
+        NxTextField.qml
+        NxComboBox.qml
     IMPORTS Nexus.Core
 )
 target_link_libraries(nexusui PUBLIC Qt6::Quick nexuscore)
