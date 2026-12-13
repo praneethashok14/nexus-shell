@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1
+
+- Fix: the NEXUS session from the login screen stayed on the boot splash. A display
+  address left in the systemd user environment by an earlier session (`WAYLAND_DISPLAY`
+  or `DISPLAY`) made KWin start as a nested window instead of on the screen. startnexus
+  now clears those first, KWin is always started on the real screen (`--drm`), and they
+  are never put back at logout.
+- startnexus now waits for KWin itself (`org.kde.KWin`), not just its wrapper. If KWin
+  isn't running after 20 seconds, it stops the units and starts KWin directly, so you
+  get a desktop instead of a stuck splash.
+- Tray icons are 16 px, the same visual size as the other panel icons.
+
 ## 0.2.0
 
 The full desktop, built around NEXUS.

@@ -28,7 +28,7 @@ GridLayout {
             required property bool hasMenu
             visible: status !== "Passive"
             icon: iconSource
-            iconSize: 18
+            iconSize: 16  // app icons fill their whole canvas; 16 matches the symbolic panel icons
             active: status === "NeedsAttention"
             Layout.preferredWidth: tray.buttonSize
             Layout.preferredHeight: tray.buttonSize

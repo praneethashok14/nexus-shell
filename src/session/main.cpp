@@ -75,6 +75,14 @@ static QString self()
 static int runSystemd(QCoreApplication &app)
 {
     qputenv("NEXUS_SESSION_MODE", "systemd");
+    // A display left behind in the user manager by an earlier session (Plasma,
+    // X11, or a NEXUS session the display manager killed) makes KWin pick the
+    // nested Wayland/X11 backend instead of the screen: it never draws and the
+    // boot splash stays up. Clear them first; KWin's wrapper exports fresh ones.
+    const QStringList displayVars{QStringLiteral("WAYLAND_DISPLAY"), QStringLiteral("DISPLAY"), QStringLiteral("XAUTHORITY")};
+    for (const QString &v : displayVars) {
+        qunsetenv(v.toLocal8Bit().constData());
+    }
     // Everything from the login session goes to systemd, or KWin (a user service)
     // can't find its logind session and fails to open the GPU.
     QStringList names = NexusEnv::loginEnvironmentNames();
@@ -84,11 +92,12 @@ static int runSystemd(QCoreApplication &app)
         }
     }
     const QMap<QString, QString> before = Systemd::environment();
+    Systemd::unsetEnvironment(displayVars);
     if (!NexusEnv::sync(names, true)) {
         qWarning("startnexus: could not sync the environment to D-Bus/systemd");
     }
-    qInfo("startnexus: systemd mode, session %s on seat %s", qPrintable(qEnvironmentVariable("XDG_SESSION_ID", QStringLiteral("?"))),
-          qPrintable(qEnvironmentVariable("XDG_SEAT", QStringLiteral("?"))));
+    qInfo("startnexus: systemd mode, session %s on seat %s, vt %s", qPrintable(qEnvironmentVariable("XDG_SESSION_ID", QStringLiteral("?"))),
+          qPrintable(qEnvironmentVariable("XDG_SEAT", QStringLiteral("?"))), qPrintable(qEnvironmentVariable("XDG_VTNR", QStringLiteral("?"))));
 
     Systemd::resetFailed();
     if (!Systemd::startUnit(kTarget)) {
@@ -105,36 +114,49 @@ static int runSystemd(QCoreApplication &app)
     }
 
     SessionService::Action action = SessionService::Action::Logout;
-    bool wrapperSeen = QDBusConnection::sessionBus().interface()->isServiceRegistered(kWrapperName);
-    QDBusServiceWatcher watcher(kWrapperName, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange);
-    QObject::connect(&watcher, &QDBusServiceWatcher::serviceRegistered, &app, [&] {
-        wrapperSeen = true;
+    // KWin's wrapper takes its bus name before KWin has opened the screen, so it
+    // says nothing about whether KWin works. org.kde.KWin only appears once KWin
+    // itself runs.
+    const QString kwinName = QStringLiteral("org.kde.KWin");
+    auto *busIface = QDBusConnection::sessionBus().interface();
+    bool kwinUp = busIface->isServiceRegistered(kwinName);
+    QDBusServiceWatcher kwinWatcher(kwinName, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForRegistration);
+    QObject::connect(&kwinWatcher, &QDBusServiceWatcher::serviceRegistered, &app, [&] {
+        if (!kwinUp) {
+            qInfo("startnexus: KWin is up");
+        }
+        kwinUp = true;
     });
+    bool fallBack = false;
+    auto giveUp = [&](const char *why) {
+        qCritical("startnexus: %s (journalctl --user -b -u nexus-kwin); starting KWin directly instead", why);
+        fallBack = true;
+        app.quit();
+    };
+    QDBusServiceWatcher watcher(kWrapperName, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForUnregistration);
     QObject::connect(&watcher, &QDBusServiceWatcher::serviceUnregistered, &app, [&] {
+        if (!kwinUp) {
+            giveUp("KWin's wrapper stopped before KWin came up");
+            return;
+        }
         qWarning("startnexus: KWin is gone; ending the session");
         app.quit();
     });
-    // If KWin's unit fails before it comes up, try once more without systemd
-    // (KWin started directly from the login session) instead of a black screen.
-    bool fallBack = false;
     QTimer kwinCheck;
     kwinCheck.setInterval(1000);
     QObject::connect(&kwinCheck, &QTimer::timeout, &app, [&] {
-        if (wrapperSeen) {
+        if (kwinUp) {
             kwinCheck.stop();
         } else if (Systemd::activeState(QStringLiteral("nexus-kwin.service")) == QLatin1String("failed")) {
-            qCritical("startnexus: nexus-kwin.service failed (journalctl --user -b -u nexus-kwin); trying without systemd");
-            fallBack = true;
-            app.quit();
+            giveUp("nexus-kwin.service failed");
         }
     });
     kwinCheck.start();
-    // Graceful failure: if KWin never comes up, return to the login screen
-    // instead of leaving a black screen.
-    QTimer::singleShot(45000, &app, [&] {
-        if (!wrapperSeen) {
-            qCritical("startnexus: KWin did not start within 45 s; ending the session (see journalctl --user -u nexus-kwin)");
-            app.exit(2);
+    // Never leave the user on a black screen or the boot splash: if KWin isn't
+    // running after 20 s, stop the units and start KWin directly.
+    QTimer::singleShot(20000, &app, [&] {
+        if (!kwinUp && !fallBack) {
+            giveUp("KWin did not come up within 20 s");
         }
     });
     QObject::connect(&service, &SessionService::requested, &app, [&](SessionService::Action a) {
@@ -150,7 +172,16 @@ static int runSystemd(QCoreApplication &app)
 
     if (fallBack) {
         Systemd::stopUnit(kTarget);
+        Systemd::stopUnit(QStringLiteral("nexus-kwin.service"));
+        // KWin must have let go of the screen before the direct start takes it.
+        QElapsedTimer wait;
+        wait.start();
+        while (wait.elapsed() < 10000 && Systemd::activeState(QStringLiteral("nexus-kwin.service")) != QLatin1String("inactive")
+               && Systemd::activeState(QStringLiteral("nexus-kwin.service")) != QLatin1String("failed")) {
+            QThread::msleep(200);
+        }
         Systemd::unsetEnvironment({QStringLiteral("NEXUS_SESSION_MODE")});
+        Systemd::unsetEnvironment(displayVars);
         QDBusConnection::sessionBus().unregisterService(QStringLiteral("org.nexus.Session"));
         return -1;
     }
@@ -166,7 +197,9 @@ static int runSystemd(QCoreApplication &app)
     // Put the user manager's environment back the way we found it.
     QStringList restore, unset;
     for (const QString &n : names) {
-        if (before.contains(n)) {
+        if (displayVars.contains(n)) {
+            unset << n; // never put an old display back
+        } else if (before.contains(n)) {
             restore << n + QLatin1Char('=') + before.value(n);
         } else {
             unset << n;
@@ -194,6 +227,12 @@ static int runSystemd(QCoreApplication &app)
         components += QStringLiteral(" --no-hub");
     }
     QStringList args{QStringLiteral("--xwayland"), QStringLiteral("--exit-with-session"), components};
+    if (!nested) {
+        // On the real screen, even if a stale DISPLAY/WAYLAND_DISPLAY is around.
+        args.prepend(QStringLiteral("--drm"));
+        qunsetenv("WAYLAND_DISPLAY");
+        qunsetenv("DISPLAY");
+    }
     if (nested) {
         args << QStringLiteral("--no-lockscreen") << QStringLiteral("--width") << QString::number(width) << QStringLiteral("--height")
              << QString::number(height);

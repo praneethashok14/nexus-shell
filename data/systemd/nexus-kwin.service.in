@@ -4,8 +4,9 @@ PartOf=graphical-session.target
 Conflicts=plasma-kwin_wayland.service
 
 [Service]
-# The wrapper owns the Wayland socket, restarts KWin after a crash (clients
+# --drm: always the real screen, even if an old WAYLAND_DISPLAY/DISPLAY is left in
+# the user manager. The wrapper owns the Wayland socket, restarts KWin after a crash (clients
 # reconnect) and exports WAYLAND_DISPLAY/DISPLAY to D-Bus and systemd.
-ExecStart=@KDE_INSTALL_FULL_BINDIR@/kwin_wayland_wrapper --xwayland
+ExecStart=@KDE_INSTALL_FULL_BINDIR@/kwin_wayland_wrapper --xwayland --drm
 BusName=org.kde.KWinWrapper
 Slice=session.slice
