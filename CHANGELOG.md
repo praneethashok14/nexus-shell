@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.1
+
+- Fix: the NEXUS session from the login screen ended right away. `nexus-session.target`
+  refused to be started by `startnexus` (RefuseManualStart), and KWin as a user service
+  didn't get the login session's `XDG_SESSION_ID`/`XDG_SEAT`, so it couldn't open the GPU.
+  The whole login environment is now passed to systemd, like Plasma does.
+- If the systemd start fails anyway, startnexus falls back to starting KWin directly
+  instead of returning to the login screen, and logs why.
+
+## 0.1.0
 
 First stage: a bootable NEXUS desktop session.
 

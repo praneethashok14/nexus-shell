@@ -5,7 +5,7 @@ KWin is the compositor and window manager; NEXUS owns the session, the panel, th
 the launcher and the rest of the experience. It doesn't need Plasma Shell and it doesn't
 replace your Plasma session: it's an extra **NEXUS** entry on the login screen.
 
-**Status: 0.1.0, stage 1 of 9.** Boots a working Wayland session with a NEXUS panel
+**Status: 0.1.1, stage 1 of 9.** Boots a working Wayland session with a NEXUS panel
 (launcher button, clock), desktop (wallpaper, right-click menu) and NEXUS Hub (Search,
 Dashboard, Notch, Shelf, Drop). See [docs/ROADMAP.md](docs/ROADMAP.md).
 

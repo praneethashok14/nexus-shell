@@ -40,7 +40,12 @@ bool unitExists(const QString &unit)
 
 bool startUnit(const QString &unit)
 {
-    return call(QStringLiteral("StartUnit"), {unit, QStringLiteral("replace")}).type() == QDBusMessage::ReplyMessage;
+    const auto reply = call(QStringLiteral("StartUnit"), {unit, QStringLiteral("replace")});
+    if (reply.type() != QDBusMessage::ReplyMessage) {
+        qWarning("startnexus: StartUnit %s failed: %s %s", qPrintable(unit), qPrintable(reply.errorName()), qPrintable(reply.errorMessage()));
+        return false;
+    }
+    return true;
 }
 
 bool stopUnit(const QString &unit)

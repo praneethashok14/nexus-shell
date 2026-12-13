@@ -75,21 +75,32 @@ static QString self()
 static int runSystemd(QCoreApplication &app)
 {
     qputenv("NEXUS_SESSION_MODE", "systemd");
-    const QStringList names = NexusEnv::sessionVariables();
+    // Everything from the login session goes to systemd, or KWin (a user service)
+    // can't find its logind session and fails to open the GPU.
+    QStringList names = NexusEnv::loginEnvironmentNames();
+    for (const QString &n : NexusEnv::sessionVariables()) {
+        if (!names.contains(n)) {
+            names << n; // WAYLAND_DISPLAY etc.: removed again at logout
+        }
+    }
     const QMap<QString, QString> before = Systemd::environment();
     if (!NexusEnv::sync(names, true)) {
         qWarning("startnexus: could not sync the environment to D-Bus/systemd");
+    }
+    qInfo("startnexus: systemd mode, session %s on seat %s", qPrintable(qEnvironmentVariable("XDG_SESSION_ID", QStringLiteral("?"))),
+          qPrintable(qEnvironmentVariable("XDG_SEAT", QStringLiteral("?"))));
+
+    Systemd::resetFailed();
+    if (!Systemd::startUnit(kTarget)) {
+        qCritical("startnexus: could not start %s; trying without systemd", qPrintable(kTarget));
+        // Graceful fallback: run the session in direct mode instead of failing.
+        Systemd::unsetEnvironment({QStringLiteral("NEXUS_SESSION_MODE")});
+        return -1;
     }
 
     SessionService service;
     if (!service.registerOnBus()) {
         qCritical("startnexus: a NEXUS session is already running on this bus");
-        return 1;
-    }
-
-    Systemd::resetFailed();
-    if (!Systemd::startUnit(kTarget)) {
-        qCritical("startnexus: could not start %s", qPrintable(kTarget));
         return 1;
     }
 
@@ -103,6 +114,21 @@ static int runSystemd(QCoreApplication &app)
         qWarning("startnexus: KWin is gone; ending the session");
         app.quit();
     });
+    // If KWin's unit fails before it comes up, try once more without systemd
+    // (KWin started directly from the login session) instead of a black screen.
+    bool fallBack = false;
+    QTimer kwinCheck;
+    kwinCheck.setInterval(1000);
+    QObject::connect(&kwinCheck, &QTimer::timeout, &app, [&] {
+        if (wrapperSeen) {
+            kwinCheck.stop();
+        } else if (Systemd::activeState(QStringLiteral("nexus-kwin.service")) == QLatin1String("failed")) {
+            qCritical("startnexus: nexus-kwin.service failed (journalctl --user -b -u nexus-kwin); trying without systemd");
+            fallBack = true;
+            app.quit();
+        }
+    });
+    kwinCheck.start();
     // Graceful failure: if KWin never comes up, return to the login screen
     // instead of leaving a black screen.
     QTimer::singleShot(45000, &app, [&] {
@@ -122,6 +148,12 @@ static int runSystemd(QCoreApplication &app)
 
     const int rc = app.exec();
 
+    if (fallBack) {
+        Systemd::stopUnit(kTarget);
+        Systemd::unsetEnvironment({QStringLiteral("NEXUS_SESSION_MODE")});
+        QDBusConnection::sessionBus().unregisterService(QStringLiteral("org.nexus.Session"));
+        return -1;
+    }
     qInfo("startnexus: stopping the session");
     Systemd::stopUnit(QStringLiteral("graphical-session.target"));
     Systemd::stopUnit(kTarget);
@@ -266,7 +298,11 @@ int main(int argc, char **argv)
     NexusEnv::setup({nested});
 
     if (!nested && !p.isSet(noSystemdOpt) && Systemd::available() && Systemd::unitExists(kTarget)) {
-        return runSystemd(app);
+        const int rc = runSystemd(app);
+        if (rc != -1) {
+            return rc;
+        }
+        qunsetenv("NEXUS_SESSION_MODE");
     }
 
     int w = 1280, h = 800;

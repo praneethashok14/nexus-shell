@@ -128,6 +128,22 @@ QStringList sessionVariables()
             QStringLiteral("DISPLAY"),             QStringLiteral("XAUTHORITY")};
 }
 
+QStringList loginEnvironmentNames()
+{
+    static const QStringList skip{QStringLiteral("_"), QStringLiteral("SHLVL"), QStringLiteral("PWD"), QStringLiteral("OLDPWD"),
+                                  QStringLiteral("NOTIFY_SOCKET"), QStringLiteral("INVOCATION_ID"), QStringLiteral("JOURNAL_STREAM"),
+                                  QStringLiteral("MANAGERPID"), QStringLiteral("LISTEN_PID"), QStringLiteral("LISTEN_FDS"),
+                                  QStringLiteral("LISTEN_FDNAMES"), QStringLiteral("SYSTEMD_EXEC_PID"), QStringLiteral("NEXUS_PRIVATE_BUS")};
+    QStringList names;
+    const auto keys = QProcessEnvironment::systemEnvironment().keys();
+    for (const QString &k : keys) {
+        if (!skip.contains(k) && !k.startsWith(QLatin1String("BASH_FUNC_"))) {
+            names << k;
+        }
+    }
+    return names;
+}
+
 bool sync(const QStringList &names, bool systemd)
 {
     QMap<QString, QString> env;

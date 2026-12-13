@@ -1,8 +1,8 @@
 [Unit]
 Description=NEXUS Shell session
 Documentation=https://github.com/praneethashok14/nexus-shell
-# Started by startnexus, never by hand.
-RefuseManualStart=yes
+# Started by startnexus (a StartUnit call, which systemd counts as a manual start,
+# so RefuseManualStart must stay off here).
 StopWhenUnneeded=no
 BindsTo=graphical-session.target
 Before=graphical-session.target

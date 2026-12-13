@@ -16,4 +16,8 @@ bool sync(const QStringList &names, bool systemd);
 void unsetSystemd(const QStringList &names);
 // Variables that describe the session; synced at start and removed at the end.
 QStringList sessionVariables();
+// Every variable of this process except shell bookkeeping ones, like Plasma does.
+// KWin needs XDG_SESSION_ID/XDG_SEAT/XDG_VTNR from the login session to take
+// control of the seat when it runs as a systemd user service.
+QStringList loginEnvironmentNames();
 }
