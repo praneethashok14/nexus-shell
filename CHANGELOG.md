@@ -24,6 +24,9 @@
   - New test: `tests/systemd-mode/run.sh` runs startnexus against a stand-in systemd
     (normal start, leftover KWin, broken KWin).
 - Tray icons are 16 px, the same visual size as the other panel icons.
+- Fix: on a scaled screen (for example 125 % or 200 %) the Wi-Fi, volume and battery
+  icons, and other icons placed in layouts, were drawn scale times too big and overflowed
+  the panel. Icons now always take their set size.
 
 ## 0.2.0
 
