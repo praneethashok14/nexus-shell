@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --cap-add=SYS_NICE
+    steps:
+      - name: Install build and test dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git namcap cmake extra-cmake-modules \
+            kwin xorg-xwayland qt6-base qt6-declarative qt6-wayland qt6-svg qt6-tools \
+            layer-shell-qt kconfig kded dbus python
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build
+      - name: QML lint
+        run: /usr/lib/qt6/bin/qmllint -I build/bin src/ui/*.qml src/shell/*.qml || true
+      - name: Boot a headless NEXUS session (KWin virtual backend, 2 screens)
+        run: |
+          # file capabilities can't be used inside the CI container
+          setcap -r /usr/bin/kwin_wayland 2>/dev/null || true
+          tests/smoke-session.sh build/bin
+      - name: Design tokens match NEXUS Hub
+        run: |
+          git clone --depth 1 https://github.com/praneethashok14/nexus-hub.git /tmp/nexus-hub
+          python tests/check-tokens.py /tmp/nexus-hub/src/app.css
+      - name: Build the Arch package from this checkout
+        run: |
+          useradd -m builder
+          cp -r . /home/builder/src && rm -rf /home/builder/src/build && chown -R builder /home/builder/src
+          cd /home/builder/src/aur
+          sed -i 's|^source=.*|source=("nexus-shell::git+file:///home/builder/src")|' PKGBUILD
+          # nexus-hub comes from the AUR, so skip dependency checks here
+          su builder -c "git config --global --add safe.directory '*' && cd /home/builder/src && git init -q 2>/dev/null; git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm ci || true; cd aur && makepkg --noconfirm --nodeps"
+          namcap PKGBUILD *.pkg.tar.zst || true

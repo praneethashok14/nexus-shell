@@ -1,0 +1,6 @@
+# NEXUS session defaults for KWin. Read only inside a NEXUS session, and only
+# where your own ~/.config/kwinrc doesn't set the key (KWin settings are
+# otherwise shared with Plasma, since KWin owns them).
+
+[ModifierOnlyShortcuts]
+Meta=org.nexus.Shell,/Shell,org.nexus.Shell,ToggleLauncher

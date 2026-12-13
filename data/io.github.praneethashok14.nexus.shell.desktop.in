@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NEXUS Shell
+Comment=NEXUS desktop shell (panels and desktop)
+Exec=@KDE_INSTALL_FULL_BINDIR@/nexus-shell
+Icon=nexus
+NoDisplay=true
+OnlyShowIn=NEXUS;
+# KWin only grants these privileged Wayland protocols to programs whose .desktop
+# file asks for them (matched by the absolute Exec path above).
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_activation_feedback

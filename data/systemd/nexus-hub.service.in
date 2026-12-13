@@ -1,0 +1,17 @@
+[Unit]
+Description=NEXUS Hub (Search, Dashboard, Notch, Shelf, Drop)
+PartOf=graphical-session.target
+After=nexus-kwin.service nexus-shell.service
+ConditionPathExists=@KDE_INSTALL_FULL_BINDIR@/nexus
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+ExecStart=@KDE_INSTALL_FULL_BINDIR@/nexus --hidden
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+# Apps started from Nexus Search are children of the Hub today; keep them
+# running if the Hub restarts.
+KillMode=process
+Slice=app.slice

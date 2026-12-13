@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NEXUS (fallback, no systemd)
+Comment=NEXUS Shell without systemd user services, for troubleshooting
+Exec=@KDE_INSTALL_FULL_BINDIR@/startnexus --no-systemd
+TryExec=@KDE_INSTALL_FULL_BINDIR@/startnexus
+DesktopNames=NEXUS

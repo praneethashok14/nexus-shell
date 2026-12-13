@@ -1,0 +1,18 @@
+[Unit]
+Description=NEXUS Shell session
+Documentation=https://github.com/praneethashok14/nexus-shell
+# Started by startnexus, never by hand.
+RefuseManualStart=yes
+StopWhenUnneeded=no
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+# NEXUS components
+Wants=nexus-kwin.service nexus-shell.service nexus-hub.service
+# Existing KDE services reused as-is (a missing one is simply skipped)
+Wants=plasma-kded6.service plasma-polkit-agent.service plasma-powerdevil.service
+Wants=plasma-xdg-desktop-portal-kde.service plasma-kwallet-pam.service
+# ~/.config/autostart and /etc/xdg/autostart (entries limited to other desktops are skipped)
+Wants=xdg-desktop-autostart.target
+Before=xdg-desktop-autostart.target

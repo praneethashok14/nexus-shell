@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NEXUS
+Comment=NEXUS Shell desktop (KWin, Wayland)
+Exec=@KDE_INSTALL_FULL_BINDIR@/startnexus
+TryExec=@KDE_INSTALL_FULL_BINDIR@/startnexus
+DesktopNames=NEXUS
+X-KDE-PluginInfo-Version=@PROJECT_VERSION@
