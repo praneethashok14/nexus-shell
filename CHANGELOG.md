@@ -10,6 +10,19 @@
 - startnexus now waits for KWin itself (`org.kde.KWin`), not just its wrapper. If KWin
   isn't running after 20 seconds, it stops the units and starts KWin directly, so you
   get a desktop instead of a stuck splash.
+- systemd start fixed at the root:
+  - Units left running by an earlier session (the user manager stays up while you are
+    logged in on a TTY) are stopped before the session starts. Before, the old KWin kept
+    the old session's screen, starting the target again did nothing, and a stale
+    `org.kde.KWin` on the bus looked like a running KWin.
+  - Only our own KWin and wrapper count; a Plasma KWin being stopped no longer ends
+    the session.
+  - `org.nexus.Session` is taken before any unit starts.
+  - `nexus-kwin.service` is `Type=dbus` (ready once the display is exported, so
+    nexus-shell always finds it) and drops `WAYLAND_DISPLAY`/`DISPLAY`/`XAUTHORITY`
+    from its own environment.
+  - New test: `tests/systemd-mode/run.sh` runs startnexus against a stand-in systemd
+    (normal start, leftover KWin, broken KWin).
 - Tray icons are 16 px, the same visual size as the other panel icons.
 
 ## 0.2.0

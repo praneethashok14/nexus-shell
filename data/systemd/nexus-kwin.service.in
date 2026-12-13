@@ -4,6 +4,12 @@ PartOf=graphical-session.target
 Conflicts=plasma-kwin_wayland.service
 
 [Service]
+# Ready once the wrapper has exported WAYLAND_DISPLAY/DISPLAY and taken its bus name,
+# so nexus-shell.service (ordered after this) always finds the display.
+Type=dbus
+TimeoutStartSec=30
+# Never hand KWin a display left in the user manager by an earlier session.
+UnsetEnvironment=WAYLAND_DISPLAY DISPLAY XAUTHORITY
 # --drm: always the real screen, even if an old WAYLAND_DISPLAY/DISPLAY is left in
 # the user manager. The wrapper owns the Wayland socket, restarts KWin after a crash (clients
 # reconnect) and exports WAYLAND_DISPLAY/DISPLAY to D-Bus and systemd.

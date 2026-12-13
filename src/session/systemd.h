@@ -15,4 +15,6 @@ QMap<QString, QString> environment();
 void setEnvironment(const QStringList &assignments);
 void unsetEnvironment(const QStringList &names);
 QString activeState(const QString &unit);
+// Waits (blocking) until the unit is inactive or failed; false on timeout.
+bool waitStopped(const QString &unit, int timeoutMs);
 }

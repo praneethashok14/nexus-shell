@@ -5,6 +5,8 @@
 #include <QDBusMessage>
 #include <QDBusObjectPath>
 #include <QDBusVariant>
+#include <QElapsedTimer>
+#include <QThread>
 
 namespace Systemd
 {
@@ -105,5 +107,21 @@ QString activeState(const QString &unit)
         return QStringLiteral("unknown");
     }
     return r.arguments().at(0).value<QDBusVariant>().variant().toString();
+}
+
+bool waitStopped(const QString &unit, int timeoutMs)
+{
+    QElapsedTimer t;
+    t.start();
+    for (;;) {
+        const QString s = activeState(unit);
+        if (s == QLatin1String("inactive") || s == QLatin1String("failed")) {
+            return true;
+        }
+        if (t.elapsed() >= timeoutMs) {
+            return false;
+        }
+        QThread::msleep(200);
+    }
 }
 } // namespace Systemd

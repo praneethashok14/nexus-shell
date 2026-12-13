@@ -33,6 +33,7 @@
 #include <unistd.h>
 
 static const QString kTarget = QStringLiteral("nexus-session.target");
+static const QString kKWinUnit = QStringLiteral("nexus-kwin.service");
 static const QString kWrapperName = QStringLiteral("org.kde.KWinWrapper");
 
 static void logindAction(SessionService::Action action)
@@ -99,42 +100,77 @@ static int runSystemd(QCoreApplication &app)
     qInfo("startnexus: systemd mode, session %s on seat %s, vt %s", qPrintable(qEnvironmentVariable("XDG_SESSION_ID", QStringLiteral("?"))),
           qPrintable(qEnvironmentVariable("XDG_SEAT", QStringLiteral("?"))), qPrintable(qEnvironmentVariable("XDG_VTNR", QStringLiteral("?"))));
 
+    // Take org.nexus.Session before starting anything, so a second login can't
+    // start a second set of units on the same user manager.
+    SessionService service;
+    if (!service.registerOnBus()) {
+        qCritical("startnexus: a NEXUS session is already running for this user");
+        return 1;
+    }
+
+    // The user manager outlives a session that was killed (it stays up while you
+    // are logged in on a TTY, for example). Units left running from such a session
+    // still hold the old session's screen: starting the target again would do
+    // nothing, and KWin would never appear on this one. Stop them first.
+    const QStringList units{kTarget, QStringLiteral("nexus-shell.service"), QStringLiteral("nexus-hub.service"), kKWinUnit};
+    for (const QString &u : units) {
+        const QString state = Systemd::activeState(u);
+        if (state != QLatin1String("inactive") && state != QLatin1String("failed")) {
+            qWarning("startnexus: %s is still %s from an earlier session; stopping it", qPrintable(u), qPrintable(state));
+            Systemd::stopUnit(u);
+        }
+    }
+    if (!Systemd::waitStopped(kKWinUnit, 15000)) {
+        qCritical("startnexus: KWin from an earlier session does not stop; starting KWin directly instead");
+        QDBusConnection::sessionBus().unregisterService(QStringLiteral("org.nexus.Session"));
+        Systemd::unsetEnvironment({QStringLiteral("NEXUS_SESSION_MODE")});
+        return -1;
+    }
     Systemd::resetFailed();
+
+    // An org.kde.KWin that is still on the bus now isn't ours; only a new owner counts.
+    const QString kwinName = QStringLiteral("org.kde.KWin");
+    auto *busIface = QDBusConnection::sessionBus().interface();
+    const QString staleKWin = busIface->isServiceRegistered(kwinName) ? busIface->serviceOwner(kwinName).value() : QString();
+    if (!staleKWin.isEmpty()) {
+        qWarning("startnexus: org.kde.KWin is already taken by %s; waiting for our own KWin", qPrintable(staleKWin));
+    }
+    bool kwinUp = false;
+    QDBusServiceWatcher kwinWatcher(kwinName, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange);
+    QObject::connect(&kwinWatcher, &QDBusServiceWatcher::serviceOwnerChanged, &app, [&](const QString &, const QString &, const QString &newOwner) {
+        if (!newOwner.isEmpty() && newOwner != staleKWin && !kwinUp) {
+            qInfo("startnexus: KWin is up");
+            kwinUp = true;
+        }
+    });
+
     if (!Systemd::startUnit(kTarget)) {
         qCritical("startnexus: could not start %s; trying without systemd", qPrintable(kTarget));
         // Graceful fallback: run the session in direct mode instead of failing.
+        QDBusConnection::sessionBus().unregisterService(QStringLiteral("org.nexus.Session"));
         Systemd::unsetEnvironment({QStringLiteral("NEXUS_SESSION_MODE")});
         return -1;
     }
 
-    SessionService service;
-    if (!service.registerOnBus()) {
-        qCritical("startnexus: a NEXUS session is already running on this bus");
-        return 1;
-    }
-
     SessionService::Action action = SessionService::Action::Logout;
-    // KWin's wrapper takes its bus name before KWin has opened the screen, so it
-    // says nothing about whether KWin works. org.kde.KWin only appears once KWin
-    // itself runs.
-    const QString kwinName = QStringLiteral("org.kde.KWin");
-    auto *busIface = QDBusConnection::sessionBus().interface();
-    bool kwinUp = busIface->isServiceRegistered(kwinName);
-    QDBusServiceWatcher kwinWatcher(kwinName, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForRegistration);
-    QObject::connect(&kwinWatcher, &QDBusServiceWatcher::serviceRegistered, &app, [&] {
-        if (!kwinUp) {
-            qInfo("startnexus: KWin is up");
-        }
-        kwinUp = true;
-    });
     bool fallBack = false;
     auto giveUp = [&](const char *why) {
         qCritical("startnexus: %s (journalctl --user -b -u nexus-kwin); starting KWin directly instead", why);
         fallBack = true;
         app.quit();
     };
-    QDBusServiceWatcher watcher(kWrapperName, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForUnregistration);
-    QObject::connect(&watcher, &QDBusServiceWatcher::serviceUnregistered, &app, [&] {
+    // Only our own wrapper counts: a Plasma KWin that systemd stops because it
+    // conflicts with nexus-kwin.service drops the same name.
+    QString ourWrapper;
+    QDBusServiceWatcher watcher(kWrapperName, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange);
+    QObject::connect(&watcher, &QDBusServiceWatcher::serviceOwnerChanged, &app, [&](const QString &, const QString &oldOwner, const QString &newOwner) {
+        if (!newOwner.isEmpty()) {
+            ourWrapper = newOwner;
+            return;
+        }
+        if (ourWrapper.isEmpty() || oldOwner != ourWrapper) {
+            return;
+        }
         if (!kwinUp) {
             giveUp("KWin's wrapper stopped before KWin came up");
             return;
@@ -142,12 +178,15 @@ static int runSystemd(QCoreApplication &app)
         qWarning("startnexus: KWin is gone; ending the session");
         app.quit();
     });
+    if (busIface->isServiceRegistered(kWrapperName) && Systemd::activeState(kKWinUnit) == QLatin1String("active")) {
+        ourWrapper = busIface->serviceOwner(kWrapperName).value();
+    }
     QTimer kwinCheck;
     kwinCheck.setInterval(1000);
     QObject::connect(&kwinCheck, &QTimer::timeout, &app, [&] {
         if (kwinUp) {
             kwinCheck.stop();
-        } else if (Systemd::activeState(QStringLiteral("nexus-kwin.service")) == QLatin1String("failed")) {
+        } else if (Systemd::activeState(kKWinUnit) == QLatin1String("failed")) {
             giveUp("nexus-kwin.service failed");
         }
     });
@@ -172,14 +211,9 @@ static int runSystemd(QCoreApplication &app)
 
     if (fallBack) {
         Systemd::stopUnit(kTarget);
-        Systemd::stopUnit(QStringLiteral("nexus-kwin.service"));
+        Systemd::stopUnit(kKWinUnit);
         // KWin must have let go of the screen before the direct start takes it.
-        QElapsedTimer wait;
-        wait.start();
-        while (wait.elapsed() < 10000 && Systemd::activeState(QStringLiteral("nexus-kwin.service")) != QLatin1String("inactive")
-               && Systemd::activeState(QStringLiteral("nexus-kwin.service")) != QLatin1String("failed")) {
-            QThread::msleep(200);
-        }
+        Systemd::waitStopped(kKWinUnit, 10000);
         Systemd::unsetEnvironment({QStringLiteral("NEXUS_SESSION_MODE")});
         Systemd::unsetEnvironment(displayVars);
         QDBusConnection::sessionBus().unregisterService(QStringLiteral("org.nexus.Session"));
@@ -188,12 +222,7 @@ static int runSystemd(QCoreApplication &app)
     qInfo("startnexus: stopping the session");
     Systemd::stopUnit(QStringLiteral("graphical-session.target"));
     Systemd::stopUnit(kTarget);
-    QElapsedTimer t;
-    t.start();
-    while (t.elapsed() < 15000 && Systemd::activeState(QStringLiteral("nexus-kwin.service")) != QLatin1String("inactive")
-           && Systemd::activeState(QStringLiteral("nexus-kwin.service")) != QLatin1String("failed")) {
-        QThread::msleep(200);
-    }
+    Systemd::waitStopped(kKWinUnit, 15000);
     // Put the user manager's environment back the way we found it.
     QStringList restore, unset;
     for (const QString &n : names) {
